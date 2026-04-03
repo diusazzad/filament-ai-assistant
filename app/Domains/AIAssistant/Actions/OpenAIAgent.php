@@ -14,13 +14,23 @@ class OpenAIAgent implements AgentInterface
 
     protected array $messages = [];
 
-    public function __construct(string $systemMessage = 'You are a helpful assistant for a Filament PHP dashboard.')
-    {
+    protected ?\App\Models\AIChat $chat = null;
+
+    public function __construct(
+        ?\App\Models\AIChat $chat = null,
+        string $systemMessage = 'You are a helpful assistant for a Filament PHP dashboard.'
+    ) {
         $this->tools = collect();
-        $this->messages[] = [
-            'role' => 'system',
-            'content' => $systemMessage,
-        ];
+        $this->chat = $chat;
+
+        if ($this->chat && !empty($this->chat->messages)) {
+            $this->messages = $this->chat->messages;
+        } else {
+            $this->messages[] = [
+                'role' => 'system',
+                'content' => $systemMessage,
+            ];
+        }
     }
 
     public function addTool(ToolInterface $tool): self
@@ -78,6 +88,15 @@ class OpenAIAgent implements AgentInterface
             'content' => $message->content,
         ];
 
+        $this->persist();
+
         return $message->content;
+    }
+
+    protected function persist(): void
+    {
+        if ($this->chat) {
+            $this->chat->update(['messages' => $this->messages]);
+        }
     }
 }

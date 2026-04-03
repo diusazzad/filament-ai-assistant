@@ -20,8 +20,11 @@ class AIAssistantWidget extends Widget
     /** @var array<int, array{role: string, content: string}> */
     public array $history = [];
 
-    #[Locked]
-    public bool $isProcessing = false;
+    public function mount(): void
+    {
+        $chat = \App\Models\AIChat::firstOrCreate(['user_id' => auth()->id()], ['messages' => []]);
+        $this->history = $chat->messages ?? [];
+    }
 
     public function ask(): void
     {
@@ -30,16 +33,20 @@ class AIAssistantWidget extends Widget
         $this->isProcessing = true;
         
         $userQuestion = $this->question;
-        $this->history[] = ['role' => 'user', 'content' => $userQuestion];
+        
+        // Load the chat again to ensure we have the latest
+        $chat = \App\Models\AIChat::where('user_id', auth()->id())->first();
+        
         $this->question = '';
 
         try {
-            $agent = new OpenAIAgent();
+            $agent = new OpenAIAgent($chat);
             $agent->addTool(new DatabaseExplorerTool());
+            $agent->addTool(new UpdateUserStatusTool());
             
             $response = $agent->ask($userQuestion);
             
-            $this->history[] = ['role' => 'assistant', 'content' => $response];
+            $this->history = \App\Models\AIChat::where('user_id', auth()->id())->first()->messages;
         } catch (\Exception $e) {
             $this->history[] = ['role' => 'assistant', 'content' => 'Error: ' . $e->getMessage()];
         }
@@ -49,6 +56,7 @@ class AIAssistantWidget extends Widget
 
     public function clearHistory(): void
     {
+        \App\Models\AIChat::where('user_id', auth()->id())->update(['messages' => []]);
         $this->history = [];
     }
 }
