@@ -9,7 +9,7 @@ use Livewire\Attributes\Locked;
 
 class AIAssistantWidget extends Widget
 {
-    protected static string $view = 'filament.widgets.ai-assistant-widget';
+    protected string $view = 'filament.widgets.ai-assistant-widget';
 
     protected static ?int $sort = -10;
 
